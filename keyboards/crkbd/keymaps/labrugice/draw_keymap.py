@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Render keymap.c into keymap.svg (and keymap.png if rsvg-convert is available).
+"""Render keymap.json (layers) and keymap.c (combos) into keymap.svg (and keymap.png if rsvg-convert is available).
 
 Usage: python3 draw_keymap.py
 """
+import json
 import re
 import shutil
 import subprocess
@@ -10,7 +11,10 @@ from html import escape
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SRC = HERE / "keymap.c"
+SRC_JSON = HERE / "keymap.json"
+SRC_C = HERE / "keymap.c"
+MACROS = {}  # QK_MACRO_n -> name, read from the "notes" field of keymap.json
+MODS = {"LALT": "Alt", "RALT": "Alt", "LGUI": "Cmd", "RGUI": "Cmd", "LSFT": "Shift", "RSFT": "Shift", "LCTL": "Ctrl", "RCTL": "Ctrl"}
 
 LAYER_NAMES = {
     0: "Base",
@@ -20,12 +24,6 @@ LAYER_NAMES = {
     4: "Code",
     5: "Media",
     6: "Function",
-}
-
-# Tap-hold aliases defined in keymap.c
-ALIASES = {
-    "HOME_A": ("A", "Alt"), "HOME_S": ("S", "Cmd"), "HOME_D": ("D", "Shift"), "HOME_F": ("F", "Ctrl"),
-    "HOME_J": ("J", "Ctrl"), "HOME_K": ("K", "Shift"), "HOME_L": ("L", "Cmd"), "HOME_BS": ("\\", "Alt"),
 }
 
 LABELS = {
@@ -58,9 +56,11 @@ def label(kc):
         return "", "", "none"
     if kc in ("_______", "KC_TRNS"):
         return "▽", "", "trans"
-    if kc in ALIASES:
-        tap, hold = ALIASES[kc]
-        return tap, hold, "hrm"
+    if kc in MACROS:
+        kc = MACROS[kc]
+    m = re.fullmatch(r"(\w+)_T\((\w+)\)", kc)
+    if m and m.group(1) in MODS:
+        return label(m.group(2))[0], MODS[m.group(1)], "hrm"
     m = re.fullmatch(r"MO\((\d+)\)", kc)
     if m:
         n = int(m.group(1))
@@ -77,13 +77,10 @@ def label(kc):
     return kc.replace("KC_", ""), "", "key"
 
 
-def parse_layers(text):
-    layers = {}
-    for m in re.finditer(r"\[(\d+)\]\s*=\s*LAYOUT_split_3x6_3\((.*?)\n\s*\)", text, re.S):
-        body = re.sub(r"//.*", "", m.group(2))
-        keys = [k.strip() for k in re.split(r",(?![^()]*\))", body) if k.strip()]
-        assert len(keys) == 42, (m.group(1), len(keys))
-        layers[int(m.group(1))] = keys
+def parse_layers(keymap):
+    MACROS.update({f"QK_MACRO_{n}": name for n, name in re.findall(r"(\d+)=(\w+)", keymap.get("notes", ""))})
+    layers = dict(enumerate(keymap["layers"]))
+    assert all(len(keys) == 42 for keys in layers.values())
     return layers
 
 
@@ -161,9 +158,8 @@ def render_key(x, y, rot, tap, hold, kind):
 
 
 def main():
-    text = SRC.read_text()
-    layers = parse_layers(text)
-    combos = parse_combos(text)
+    layers = parse_layers(json.loads(SRC_JSON.read_text()))
+    combos = parse_combos(SRC_C.read_text())
     pos = key_positions()
 
     cols = 2
