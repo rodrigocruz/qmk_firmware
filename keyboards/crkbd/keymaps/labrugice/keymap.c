@@ -58,7 +58,8 @@ enum custom_keycodes {
     W_UNDO,
     W_EURO,
     KC_GPT,
-    KC_MOUSE
+    KC_MOUSE,
+    W_MENU
 };
 
 const uint16_t PROGMEM jk_combo[] = { HOME_J, HOME_K, COMBO_END };
@@ -219,6 +220,15 @@ bool process_record_user(uint16_t keycode, keyrecord_t* record) {
                 unregister_code(KC_LSFT);
             }
             return false;
+        case W_MENU:
+            if (record->event.pressed) {
+                register_code(KC_LGUI);
+                register_code(KC_LCTL);
+                SEND_STRING("m");
+                unregister_code(KC_LGUI);
+                unregister_code(KC_LCTL);
+            }
+            return false;
     }
   return true;
 }
@@ -228,7 +238,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
   //,-----------------------------------------------------.                    ,-----------------------------------------------------.
      KC_MOUSE,    KC_Q,    KC_W,    KC_E,    KC_R,    KC_T,                         KC_Y,    KC_U,    KC_I,    KC_O,   KC_P,   KC_GPT,
   //|--------+--------+--------+--------+--------+--------|                    |--------+--------+--------+--------+--------+--------|
-       KC_TAB,  HOME_A,  HOME_S,  HOME_D,  HOME_F,    KC_G,                         KC_H,  HOME_J,  HOME_K,  HOME_L, HOME_BS,  THINGS,
+       W_MENU,  HOME_A,  HOME_S,  HOME_D,  HOME_F,    KC_G,                         KC_H,  HOME_J,  HOME_K,  HOME_L, HOME_BS,  THINGS,
   //|--------+--------+--------+--------+--------+--------|                    |--------+--------+--------+--------+--------+--------|
        SOURCE,    KC_Z,    KC_X,    KC_C,    KC_V,    KC_B,                         KC_N,    KC_M, KC_COMM,  KC_DOT, KC_SLSH,  ALFRED,
   //|--------+--------+--------+--------+--------+--------+--------|  |--------+--------+--------+--------+--------+--------+--------|

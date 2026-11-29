@@ -1,0 +1,2 @@
+[git]
+command_timeout = 5000 # Time in milliseconds (default is 500ms)
